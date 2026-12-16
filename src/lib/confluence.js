@@ -29,6 +29,7 @@ const stripHtml = (html) =>
 
 async function searchCql(cql, limit) {
   const data = await confluence(route`/wiki/rest/api/search?cql=${cql}&limit=${limit}`);
+  const base = data._links?.base || ''; // e.g. https://site.atlassian.net/wiki
   return (data.results || [])
     .filter((r) => r.content?.id)
     .map((r) => ({
@@ -36,6 +37,7 @@ async function searchCql(cql, limit) {
       title: r.content.title || stripHtml(r.title),
       excerpt: stripHtml(r.excerpt).slice(0, 240),
       path: r.url, // relative to /wiki, the UI builds the full link
+      url: base && r.url ? `${base}${r.url}` : null, // full link, used by the Rovo actions
     }));
 }
 

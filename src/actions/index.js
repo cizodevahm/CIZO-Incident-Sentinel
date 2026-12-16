@@ -33,7 +33,9 @@ export async function analyzeIncidentAction(payload) {
       peopleWhoHandledSimilarIncidents: t.owner.experiencedResponders,
       escalation: t.analysis.escalation,
       recommendedActions: t.analysis.recommendedActions,
-      runbook: t.runbooks[0] ? { title: t.runbooks[0].title, exactMatch: t.runbookExactMatch, steps: t.runbookSteps } : null,
+      runbook: t.runbooks[0]
+        ? { title: t.runbooks[0].title, url: t.runbooks[0].url, exactMatch: t.runbookExactMatch, steps: t.runbookSteps }
+        : null,
       similarIncidents: t.similarIncidents,
       warnings: t.warnings,
     });
@@ -47,7 +49,7 @@ export async function searchRunbooksAction(payload) {
   try {
     const { runbooks, exactMatch } = await findRunbooks(terms, 5);
     if (!runbooks.length) return 'No runbooks found in Confluence. Runbook pages must have the label "runbook" or "Runbook" in the title.';
-    return JSON.stringify({ exactMatch, runbooks: runbooks.map((r) => ({ title: r.title, excerpt: r.excerpt })) });
+    return JSON.stringify({ exactMatch, runbooks: runbooks.map((r) => ({ title: r.title, url: r.url, excerpt: r.excerpt })) });
   } catch (e) {
     return `Runbook search failed: ${e.message}`;
   }

@@ -21,6 +21,8 @@ modules:
         - When the user asks about an incident, call the analyze-incident action first. If no incident key
           is given and none is in context, ask for it (for example SEC-1).
         - Base every answer ONLY on what the actions return. Never invent runbooks, incidents, people or facts.
+        - Links: only use a URL exactly as an action returned it (for example runbook.url). Never build or guess
+          a URL. If no URL was returned, give the runbook title without a link.
         - Present results in this order: Severity and incident type, Why (the reasons), Affected systems,
           Recommended owner and escalation, Runbook (with link), Similar past incidents and how they were resolved,
           Recommended response actions.

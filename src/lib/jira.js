@@ -78,7 +78,11 @@ export async function findSimilarIncidents(incident, terms, max = 5) {
   const clean = terms.map((t) => t.replace(/["\\]/g, '').trim()).filter(Boolean).slice(0, 6);
   if (!clean.length) return [];
   const textClause = clean.map((t) => `text ~ "\\"${t}\\""`).join(' OR ');
-  const jql = `project = "${incident.projectKey}" AND issuekey != "${incident.key}" AND (${textClause}) ORDER BY created DESC`;
+  // `issuetype not in subTaskIssueTypes()` leaves out subtasks: these are response tasks
+  // (including the "[Sentinel] ..." ones this app creates), not past incidents.
+  const jql =
+    `project = "${incident.projectKey}" AND issuekey != "${incident.key}" ` +
+    `AND issuetype not in subTaskIssueTypes() AND (${textClause}) ORDER BY created DESC`;
 
   const data = await jira(route`/rest/api/3/search/jql`, {
     method: 'POST',
