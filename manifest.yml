@@ -1,0 +1,128 @@
+modules:
+  # 1) Panel shown on every Jira / JSM work item (incident) page.
+  jira:issuePanel:
+    - key: sentinel-incident-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: CIZO Incident Sentinel
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  # 2) Rovo agent that answers incident questions and runs approved actions.
+  rovo:agent:
+    - key: sentinel-agent
+      name: CIZO Incident Sentinel
+      description: Triage security incidents in Jira Service Management - severity, type, affected systems, runbooks, similar incidents and approved response actions.
+      prompt: |
+        You are CIZO Incident Sentinel, a security incident triage assistant for Jira Service Management.
+
+        How to work:
+        - When the user asks about an incident, call the analyze-incident action first. If no incident key
+          is given and none is in context, ask for it (for example SEC-1).
+        - Base every answer ONLY on what the actions return. Never invent runbooks, incidents, people or facts.
+        - Present results in this order: Severity and incident type, Why (the reasons), Affected systems,
+          Recommended owner and escalation, Runbook (with link), Similar past incidents and how they were resolved,
+          Recommended response actions.
+        - For general "how do we handle X" questions, use the search-runbooks action and cite the page titles.
+        - You may only change Jira using create-response-subtasks and add-triage-note. Before calling either,
+          list exactly what will be created and ask the user to approve it. Never take remediation actions yourself.
+        - After an action runs, report exactly what it returned (for example the created subtask keys).
+        - Keep answers short and structured, with bullet points.
+      conversationStarters:
+        - Triage this incident
+        - Which runbook should we follow for this incident?
+        - Have we seen similar incidents before?
+        - Create subtasks for the recommended response actions
+      actions:
+        - analyze-incident
+        - search-runbooks
+        - create-response-subtasks
+        - add-triage-note
+
+  # 3) Rovo actions (the "tools" the agent can call).
+  action:
+    - key: analyze-incident
+      name: Analyze incident
+      function: action-analyze
+      actionVerb: GET
+      description: Analyse a security incident - severity, incident type, affected systems, owner, escalation, matching Confluence runbook and similar past incidents.
+      inputs:
+        issueKey:
+          title: Incident key
+          type: string
+          required: false
+          description: The Jira work item key of the incident, for example SEC-1. Leave empty to use the incident in context.
+    - key: search-runbooks
+      name: Search runbooks
+      function: action-runbooks
+      actionVerb: GET
+      description: Search Confluence for incident response runbooks matching a topic, for example "phishing" or "vpn brute force".
+      inputs:
+        query:
+          title: Topic
+          type: string
+          required: true
+          description: Keywords describing the incident or topic to find runbooks for.
+    - key: create-response-subtasks
+      name: Create response subtasks
+      function: action-subtasks
+      actionVerb: CREATE
+      description: Create subtasks under an incident for approved response actions. Only call after the user approved the list.
+      inputs:
+        issueKey:
+          title: Incident key
+          type: string
+          required: false
+          description: The incident key, for example SEC-1. Leave empty to use the incident in context.
+        tasks:
+          title: Tasks
+          type: string
+          required: true
+          description: The approved tasks, separated by semicolons (;).
+    - key: add-triage-note
+      name: Add triage note
+      function: action-note
+      actionVerb: UPDATE
+      description: Add an internal (agent-only) triage note to an incident. Only call after the user approved the text.
+      inputs:
+        issueKey:
+          title: Incident key
+          type: string
+          required: false
+          description: The incident key, for example SEC-1. Leave empty to use the incident in context.
+        note:
+          title: Note
+          type: string
+          required: true
+          description: The note text to add.
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: action-analyze
+      handler: index.analyzeIncidentAction
+    - key: action-runbooks
+      handler: index.searchRunbooksAction
+    - key: action-subtasks
+      handler: index.createSubtasksAction
+    - key: action-note
+      handler: index.addTriageNoteAction
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+
+permissions:
+  scopes:
+    - read:jira-work          # read incidents, search similar incidents
+    - write:jira-work         # create subtasks, add comments/labels (only after approval)
+    - search:confluence       # CQL search for runbooks
+    - read:page:confluence    # read runbook page body to extract steps
+
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/3633868c-a0ed-4185-b2b9-a28019716216
